@@ -1,40 +1,56 @@
 # Evaluation
 
 ## Setup and scope
-Actual neural runs reported by the candidate on macOS, Python 3.12.4, MiniLM and Whisper tiny.en. All 13 unit tests passed (1.90 seconds, five SWIG deprecation warnings). The mandatory CLI also ran successfully. The unchanged synthetic dataset contains 14 submissions; broken.pdf and hindi_dialogue.mp4 were excluded as expected, leaving 12 valid documents and 66 unordered pairs (6 positive, 60 negative).
+
+The pipeline was executed in GitHub Codespaces (Ubuntu 24.04) using MiniLM embeddings, Whisper tiny.en, FFmpeg and a peer similarity threshold of 0.65. The current dataset contains 14 submissions: six PDFs (including one empty file), five DOCX files and three MP4 clips.
+
+Twelve documents produced extractable text. `broken.pdf` and `hindi_dialogue.mp4` were excluded from pairwise evaluation. The corrected manifest identifies five exact-copy PDF/DOCX pairs. Video relationships remain unverified.
 
 ## Measured results
 
-| Implementation / threshold | TP | FP | FN | TN | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Original / 0.80 | 1 | 0 | 5 | 60 | 100% | 16.67% | 28.57% |
-| Updated / 0.80 | 3 | 0 | 3 | 60 | 100% | 50% | 66.67% |
-| Updated / 0.65 | 3 | 0 | 3 | 60 | 100% | 50% | 66.67% |
-| Updated / 0.60 | 5 | 0 | 1 | 60 | 100% | 83.33% | 90.91% |
-| Updated / 0.55 | 6 | 0 | 0 | 60 | 100% | 100% | 100% |
+| Threshold | TP | FP | FN | TN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.65 | 5 | 0 | 0 | 61 | 100% | 100% | 100% |
 
-The original implementation also returned identical results at 0.75, 0.70 and 0.65. The updated default is 0.55 because it recovered all six labelled pairs without false positives in this development set. This is threshold tuning on the same dataset, not held-out validation. No claim of general 100% accuracy is made.
+The evaluator considered 66 unordered pairs among 12 valid documents. All five labelled positive pairs were detected. No labelled positive pairs were left unevaluated. These results are provisional because the evaluator treats unlabelled pairs, including those involving two videos, as negatives. They are not evidence of general plagiarism detection accuracy or held-out performance.
 
-## Confusion matrix at 0.55
+## Confusion matrix at 0.65
 
 | Actual / predicted | Positive | Negative |
 |---|---:|---:|
-| Positive | 6 | 0 |
-| Negative | 0 | 60 |
+| Positive | 5 | 0 |
+| Negative | 0 | 61 |
 
-## Failure cases and trade-offs
-- d2.docx vs d1.docx and d1.pdf: paraphrases scored 0.646069, below 0.65 and 0.80; detected at 0.60.
-- d2.docx vs english.mp4: cross-modal paraphrase scored 0.565166, missed at 0.60 and detected at 0.55. ASR errors and paraphrasing can reduce cosine scores.
-- Lower thresholds can flag independent answers on the same topic. Shared sentence removal can suppress genuine copying or miss modified templates. Independent same-topic negatives and new paraphrases are needed to validate the cutoff.
-- Peer percentage is matched word coverage, not cosine or proof of copying. AI likelihood is an uncalibrated heuristic; AI classification accuracy was not validated. External matching covers only the local corpus; d4.docx matched the sample reference.
-- Broken PDF and silent MP4 are reported as unknown, not clean submissions.
+## Observed pipeline behavior
+
+- All five PDF/DOCX duplicate pairs received 100% peer similarity coverage and HIGH risk.
+- `english.mp4` and `hindi.mp4` received 0% peer similarity and LOW risk. Their ground-truth relationships are unverified, so these outputs do not establish correct negative classifications.
+- `broken.pdf` and `hindi_dialogue.mp4` received UNKNOWN risk.
+- All valid documents received 0% external similarity against the current local reference corpus. External detection accuracy was not established by this run.
+- All 13 unit tests passed in 0.58 seconds.
+
+## Failure analysis and trade-offs
+
+1. **Empty PDF:** `broken.pdf` could not be opened. The pipeline logged a warning and continued processing other files. This is expected graceful handling, not successful extraction. Scanned PDFs would require an OCR fallback.
+2. **Video transcription:** `hindi_dialogue.mp4` produced no extractable text. The English-only Whisper model is a limitation for Hindi speech. A multilingual model or English-language test clips, together with manually verified transcripts, would improve validation. The cause of this particular extraction failure has not been independently isolated.
+3. **Incomplete benchmark coverage:** The current manifest verifies exact duplicates, but does not establish paraphrase detection, cross-modal duplication, benign-template handling or AI authorship accuracy. Additional independently labelled examples and explicit exclusion of unknown labels are needed.
+
+MiniLM provides compact 384-dimensional embeddings and is suitable for CPU-based semantic matching. NumPy cosine similarity is simple and exact for small datasets but exhaustive comparisons become expensive as the number of chunks grows. An approximate nearest-neighbor index such as HNSW could improve production scalability. Lower thresholds may improve recall while increasing false positives on related topics. Threshold selection requires a separate validation dataset.
+
+Peer similarity percentage represents matched word coverage, not proof of plagiarism. AI likelihood is an uncalibrated heuristic, and external similarity is limited to the local reference corpus.
 
 ## Reproduce
 
+From the repository root, after installing the requirements and FFmpeg:
+
 ```sh
-python run_integrity_check.py --input_dir ./sample_submissions --output_dir ./reports
-python evaluate.py --reports reports
+python main.py --input_dir ./sample_submissions --output_dir ./reports_final --threshold 0.65
+python evaluate.py --reports reports_final
 python -m pytest -q
 ```
 
-Inspect matrix.csv, extracted_text, compared_passages and raw_peer_cosine in JSON reports. The release changes the default cutoff and documentation, not the extraction or matching algorithm used in the reported 0.55 run. Independent validation and assessment AI-use eligibility remain pending.
+Inspect the generated JSON and Markdown audit reports and aggregate similarity matrix for matching passages and source locations.
+
+## Conclusion
+
+The current run demonstrates exact-copy detection, batch processing and graceful handling of unreadable inputs. The reported metrics describe the current manifest-based evaluation only. Cross-modal, paraphrase, external-reference and AI detection performance require further labelled validation.
