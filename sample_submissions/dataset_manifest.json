@@ -1,0 +1,39 @@
+{
+  "positive_pairs": [
+    [
+      "p1.pdf",
+      "d1.docx"
+    ],
+    [
+      "p1.pdf",
+      "d2.docx"
+    ],
+    [
+      "d1.docx",
+      "d2.docx"
+    ],
+    [
+      "pitch.mp4",
+      "p1.pdf"
+    ],
+    [
+      "pitch.mp4",
+      "d1.docx"
+    ],
+    [
+      "pitch.mp4",
+      "d2.docx"
+    ]
+  ],
+  "invalid": [
+    "silent.mp4",
+    "broken.pdf"
+  ],
+  "ai_generated": [
+    "d5.docx"
+  ],
+  "external_positive": [
+    "d4.docx"
+  ],
+  "note": "All text synthetic and AI-assisted; d5 intentionally formulaic. Other files are not verified human-authored."
+}
