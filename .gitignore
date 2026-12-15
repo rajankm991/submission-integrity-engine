@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+reports/
+*.pyc
+personal_reports/
+
+updated_reports/
+assignment_reports/
+full_test_reports/
+test_[0-9]*/
