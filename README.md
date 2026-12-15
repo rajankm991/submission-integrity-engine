@@ -23,7 +23,19 @@ MiniLM produces 384-dimensional normalized vectors. NumPy dot products are cosin
 Use object storage for immutable uploads and a database for submission IDs, status and chunk metadata. Queue extraction, ASR, embedding and reporting as separate idempotent tasks; use bounded concurrency, retries, dead-letter queues and content hashes. CPU workers handle PDF/DOCX; GPU workers batch ASR and embedding. Index only within authorized challenge partitions. Build an HNSW index after ingestion, retrieve top candidates and rerank exact cosine with self-exclusion; oversample candidates to avoid missing peers. Use a versioned index snapshot for consistent batch reports. At 20 chunks per submission, 200k × 384 × 4 bytes = 307.2 MB raw vectors, excluding graph and metadata. Flat all-pairs search entails 40 billion chunk comparisons; ANN reduces work at a recall cost. Measure ANN recall against a flat subset. If 2,000 videos average 30 seconds, total audio is 16.7 hours; at hypothetical 5x real-time a GPU needs about 3.3 GPU-hours before overhead. Actual throughput and cost require benchmarking; multiply measured worker-hours by provider rates, plus storage and egress. Monitor queue lag, p95 latency, failures and recall. Limit evidence output per document in production and retain full evidence in paginated storage. Encrypt data and enforce retention and reviewer access.
 
 ## Evaluation
-See EVALUATION.md. The original neural baseline was run on the user’s Mac. Updated neural testing on macOS (Python 3.12.4) yielded TP=6, FP=0, FN=0, TN=60 at threshold 0.55 on the included dataset. These are development-set results, not independent accuracy estimates.
+See EVALUATION.md for the latest recorded run in GitHub Codespaces (Ubuntu 24.04), using MiniLM, Whisper tiny.en and a threshold of 0.65. The default pipeline threshold remains 0.55; the evaluation explicitly overrides it.
+
+The dataset contains 14 submissions, of which 12 produced extractable text. The corrected manifest identifies five exact-copy PDF/DOCX pairs. The recorded evaluation yielded TP=5, FP=0, FN=0 and TN=61 (66 pairs), with precision, recall and F1 of 100%. All 13 unit tests passed in the recorded run.
+
+These results are provisional: unverified video relationships are treated as negatives by the evaluator. They do not establish independent accuracy, paraphrase detection, cross-modal duplication detection, external matching or AI authorship accuracy.
+
+Reproduce the recorded evaluation from the repository root:
+
+```sh
+python main.py --input_dir ./sample_submissions --output_dir ./reports_final --threshold 0.65
+python evaluate.py --reports reports_final
+python -m pytest -q
+```
 
 ## AI assistance disclosure
 ChatGPT was used for development assistance, including generating substantial implementation code, synthetic samples, tests and documentation, as well as debugging and refinement. The candidate ran the installation, unit tests and neural evaluation locally and supplied the results. This assistance extends beyond boilerplate and debugging; eligibility under the assessment rules should be confirmed before submission.
